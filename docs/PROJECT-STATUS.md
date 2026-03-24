@@ -2,7 +2,7 @@
 
 ## Overview
 
-FastMCP server wrapping the unofficial [amazon-photos](https://github.com/trevorhobenshield/amazon_photos) Python library (MIT license, by trevorhobenshield). Provides 15 tools for Claude Code to search, browse, upload, download, and manage an Amazon Photos library.
+FastMCP server wrapping the unofficial [amazon-photos](https://github.com/trevorhobenshield/amazon_photos) Python library (MIT license, by trevorhobenshield). Provides 19 tools for Claude Code to search, browse, upload, download, and manage an Amazon Photos library — including face/people search and deduplication.
 
 - **Repo:** https://github.com/kpfitzgerald/amazon-photos-mcp
 - **Local:** `~/amazon-photos-mcp/` (symlink → `/mnt/c/Users/kungf/OneDrive/Documents/git/amazon-photos-mcp/`)
@@ -13,7 +13,7 @@ FastMCP server wrapping the unofficial [amazon-photos](https://github.com/trevor
 ## What Was Built (2026-02-21)
 
 ### 1. MCP Server (`amazon_photos_mcp/__init__.py`)
-- 15 tools covering the full amazon-photos library surface:
+- 19 tools covering the full amazon-photos library surface:
   - `check_connection` — test API access, return storage usage
   - `search_photos` — full query language (things, dates, locations, types)
   - `get_photos` / `get_videos` — recent media
@@ -21,6 +21,10 @@ FastMCP server wrapping the unofficial [amazon-photos](https://github.com/trevor
   - `get_aggregations` — auto-detected labels (people, things, places, dates)
   - `list_folders` / `get_folder_tree` — folder navigation
   - `search_by_date` / `search_by_things` — convenience search wrappers
+  - `list_people` — list all face clusters with counts (v0.2.0)
+  - `search_by_person` — find photos by person name or cluster ID (v0.2.0)
+  - `find_duplicates` — identify exact MD5 duplicate groups in local DB (v0.2.0)
+  - `trash_duplicates` — trash duplicate copies keeping oldest original, with dry_run (v0.2.0)
   - `trash_items` / `list_trashed` / `restore_items` — trash management
   - `upload_file` / `download_files` — file transfer
 - Lazy client initialization (doesn't crash if cookies aren't configured)
@@ -106,6 +110,8 @@ Tested 2026-02-21 against Kelly's Amazon account:
 9. If maintainer is unresponsive, maintain our fork as the active version
 
 ### MCP Server Improvements (Post-Testing)
+- [x] Add `list_people` + `search_by_person` tools (v0.2.0, 2026-02-22)
+- [x] Add `find_duplicates` + `trash_duplicates` tools (v0.2.0, 2026-02-22)
 - [ ] Add `search_by_location` tool (library supports location filters)
 - [ ] Add `get_photo_details` tool for single-item metadata
 - [ ] Add album management tools (create, add to, list contents)
@@ -169,6 +175,28 @@ Post-restart verification of the 3 fixed tools:
 **Commit:** `d3f49a5` — replaced temp dir workaround with `out=''` parameter.
 
 **All 15 tools now verified working.** 6 upstream bugs documented, ready to fork and PR.
+
+### Session 4 (2026-02-22) — People Tools + Dedup (v0.2.0)
+
+Added 4 new tools for face/people search and deduplication:
+
+| # | Tool | Status | Notes |
+|---|------|--------|-------|
+| 16 | `list_people` | PASS | 63 clusters: Lara (4,183), Bethany (1,499), Paige (1,221), Kelly (1,069), 47 unnamed |
+| 17 | `search_by_person` | PASS | Case-insensitive name lookup, falls back to cluster ID. Tested with "Lara" → 4,183 results |
+| 18 | `find_duplicates` | PASS | 2,045 groups, 4,347 total dupe files, 2,302 removable copies |
+| 19 | `trash_duplicates` | PASS | dry_run=True previews correctly; dry_run=False batches trash calls (100/batch) |
+
+**Key findings:**
+- `allPeople` aggregation returns a **list** (not dict), each entry has `value` (cluster ID), `count`, and `searchData.clusterName`
+- `category='people'` returns 400 "Unsupported" — must use `category='allPeople'`
+- Duplicate pattern: originals from 2015-2016, copies re-uploaded Oct 2025 to different folders
+- DB has 28,897 rows (vs 27,599 photos) because videos + docs are also indexed
+- Parquet DB has 96 columns including `md5`, `createdDate`, `parentMap.FOLDER`
+
+**Commit:** `93ec3b0` — feat: add people, dedup, and trash_duplicates tools (v0.2.0)
+
+**Dedup ready to execute:** `trash_duplicates(dry_run=False)` will trash 2,302 copies (recoverable 30 days).
 
 ## Runbook: Refreshing Cookies
 

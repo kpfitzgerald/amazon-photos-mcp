@@ -6,3 +6,5 @@ build/
 .venv/
 *.parquet
 .claude/
+log.log
+things.json
